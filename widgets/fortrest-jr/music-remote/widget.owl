@@ -3,7 +3,7 @@ widget "music remote" {
   minSize: 2x2
   padding: 0
 
-  meta { description: "A remote for Yandex Music (unofficial): play/pause, previous, next, like and the current track over its cover. No account or token."; version: "1.0.1"; license: "MIT"; category: "media"; owl: 23 }
+  meta { description: "A remote for Yandex Music (unofficial): play/pause, previous, next, like and the current track over its cover. No account or token."; version: "1.1"; license: "MIT"; category: "media"; owl: 23 }
 
   strings {
     en { app: "Music"; open: "open"; access: "allow access"; missing: "not installed" }
@@ -16,6 +16,9 @@ widget "music remote" {
   state sc = null
   state lastTitle = "" persist
   state lastArtist = "" persist
+  // Last known like state, so the heart keeps it when Yandex Music drops its notification while idle
+  state likedFor = "" persist
+  state likedVal = false persist
 
   let ymusic = "ru.yandex.music"
   let ymApp = find(apps ?? [], a => a.package == ymusic)
@@ -39,6 +42,10 @@ widget "music remote" {
   let likeAct = isYm ? find(m.actions ?? [], a => a.id == "actionLike" || a.id == "actionUndoLike") : null
   let canLike = likeAct != null
   let liked = canLike && likeAct.id == "actionUndoLike"
+  let trackKey = isYm && m.title != null ? "${m.title}|${m.artist ?? ""}" : null
+  let liveLike = canLike && trackKey != null ? "${trackKey}#${liked}" : null
+  // Filled or empty by the track's state; bright only while a tap can change it
+  let shownLiked = canLike ? liked : (likedVal && likedFor == (trackKey ?? "${lastTitle}|${lastArtist}"))
   let wide = tileWidth != null && tileHeight != null && tileWidth > tileHeight * 1.3
 
   when ymKey != null && sc == null {
@@ -49,6 +56,13 @@ widget "music remote" {
     if value != null && value != "" {
       lastTitle = value
       lastArtist = m.artist ?? ""
+    }
+  }
+
+  on liveLike first {
+    if value != null {
+      likedFor = trackKey
+      likedVal = liked
     }
   }
 
@@ -175,7 +189,7 @@ widget "music remote" {
           media("action", likeAct.id)
         }
       }
-      Glyph { kind: "heart"; active: canLike; on: liked; px: big ? 30 : 24 }
+      Glyph { kind: "heart"; active: canLike; on: shownLiked; px: big ? 30 : 24 }
     }
   }
 
